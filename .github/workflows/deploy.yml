@@ -43,6 +43,12 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: supabase db push --linked --password "$SUPABASE_DB_PASSWORD" --yes
 
+      - name: Deploy community upload Edge Function
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ vars.SUPABASE_PROJECT_ID }}
+        run: supabase functions deploy community-upload --project-ref "$SUPABASE_PROJECT_ID"
+
   build:
     name: Build website
     runs-on: ubuntu-latest
