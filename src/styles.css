@@ -112,3 +112,14 @@
 .submission-review{max-width:1100px}.submission-review .section-intro{margin:16px 0 24px}.submission-item{align-items:flex-start;flex-wrap:wrap}.submission-item>div:first-child{flex:1;min-width:240px}.submission-actions{display:flex;gap:7px;flex-wrap:wrap}.submission-actions button{border:1px solid #dbe4e8;background:#f7f8f8;color:#24465b;padding:8px 10px;border-radius:3px;font-size:11px;cursor:pointer}.submission-actions button:first-child{background:#e8f1ef;color:#0e7777;border-color:#c7dfd9}.submission-actions button:disabled{opacity:.45;cursor:not-allowed}
 
 .whatsapp-join{margin-top:18px;background:#d7eee2;color:#123f32}.whatsapp-join:hover{background:#c4e6d4}
+
+.community-submit-layout{display:grid;grid-template-columns:.8fr 1.2fr;gap:42px;margin-top:58px;padding-top:38px;border-top:1px solid rgba(255,255,255,.2);align-items:start}
+.community-submit-layout h3{font-size:1.65rem;margin:0 0 14px}.community-submit-layout p{line-height:1.7;color:rgba(255,255,255,.82)}
+.community-form{display:grid;gap:16px;background:#fff;color:#18243b;border-radius:18px;padding:26px;box-shadow:0 18px 50px rgba(0,0,0,.12)}
+.community-form label{display:grid;gap:7px;font-weight:600;font-size:.94rem}
+.community-form input:not([type=checkbox]):not([type=file]),.community-form select,.community-form textarea{width:100%;border:1px solid #d8deea;border-radius:9px;padding:11px 12px;font:inherit;color:#18243b;background:#fff}
+.community-form input[type=file]{font:inherit;max-width:100%}.community-form small{font-weight:400;color:#5b6578;line-height:1.5}
+.community-form .consent-check{display:flex;align-items:flex-start;gap:10px;font-weight:500;line-height:1.5}.community-form .consent-check input{margin-top:4px}
+.community-form .honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.submission-notice{margin:0;color:#244b38;font-weight:600}
+@media(max-width:760px){.community-submit-layout{grid-template-columns:1fr;gap:20px}.community-form{padding:19px}}
