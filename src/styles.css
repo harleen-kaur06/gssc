@@ -110,3 +110,5 @@
 @media(max-width:760px){.event-feature{grid-template-columns:1fr}.event-copy,.event-study{padding:25px}}
 
 .submission-review{max-width:1100px}.submission-review .section-intro{margin:16px 0 24px}.submission-item{align-items:flex-start;flex-wrap:wrap}.submission-item>div:first-child{flex:1;min-width:240px}.submission-actions{display:flex;gap:7px;flex-wrap:wrap}.submission-actions button{border:1px solid #dbe4e8;background:#f7f8f8;color:#24465b;padding:8px 10px;border-radius:3px;font-size:11px;cursor:pointer}.submission-actions button:first-child{background:#e8f1ef;color:#0e7777;border-color:#c7dfd9}.submission-actions button:disabled{opacity:.45;cursor:not-allowed}
+
+.whatsapp-join{margin-top:18px;background:#d7eee2;color:#123f32}.whatsapp-join:hover{background:#c4e6d4}
