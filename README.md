@@ -35,3 +35,10 @@ The Supabase publishable/anon key is designed for browser use only when Row Leve
 - GitHub Pages does not provide configurable response security headers. Consider Cloudflare Pages or another host with custom headers for production.
 
 This is an initial implementation, not a security certification or substitute for a pre-launch review.
+
+
+## Automatic Supabase migrations
+
+Every push to `main` runs the Supabase migration job before the website build and deployment. The migration job uses the GitHub Actions secrets `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`, plus the repository variable `SUPABASE_PROJECT_ID`. Pending SQL files in `supabase/migrations/` are applied with the Supabase CLI. If migration application fails, the build and deployment are blocked.
+
+Do not commit database passwords, personal access tokens, service-role keys, or other secrets to this repository.
