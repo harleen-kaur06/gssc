@@ -1,1 +1,4 @@
 project_id = "gssc"
+
+[functions.community-upload]
+verify_jwt = false
