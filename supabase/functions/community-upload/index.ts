@@ -133,6 +133,12 @@ Deno.serve(async (req) => {
       status: "pending",
     });
     if (insertError) {
+      console.error("GGSSC community submission database insert failed:", {
+        code: insertError.code,
+        message: insertError.message,
+        details: insertError.details,
+        hint: insertError.hint,
+      });
       if (driveFileId) {
         const cleanupToken = await fetch("https://oauth2.googleapis.com/token", {
           method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
