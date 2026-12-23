@@ -37,11 +37,15 @@ jobs:
           test -n "$SUPABASE_DB_PASSWORD" || (echo "Missing GitHub secret: SUPABASE_DB_PASSWORD" && exit 1)
           supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
 
-      - name: Apply pending migrations to Supabase
+      - name: Apply pending migrations to Supabase (IPv4 Session Pooler)
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase db push --linked --password "$SUPABASE_DB_PASSWORD" --yes
+        run: |
+          # URL-encode the password so special characters cannot break the connection URI.
+          ENCODED_DB_PASSWORD="$(node -p 'encodeURIComponent(process.env.SUPABASE_DB_PASSWORD)')"
+          DB_URL="postgresql://postgres.oguxyhwigizlfatdfyas:${ENCODED_DB_PASSWORD}@aws-0-us-west-2.pooler.supabase.com:5432/postgres"
+          supabase db push --db-url "$DB_URL" --yes
 
       - name: Deploy community upload Edge Function
         env:
