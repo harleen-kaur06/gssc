@@ -164,7 +164,7 @@
 
 
 /* Site-wide spacing refinement: tighter rhythm without changing the visual identity */
-.section{padding-top:64px;padding-bottom:64px}
+.section{padding-top:30px;padding-bottom:30px}
 .section h2{margin:10px 0 24px}
 .section-intro{margin:-8px 0 24px;line-height:1.7}
 .social-intro{margin:-8px 0 22px;line-height:1.7}
@@ -228,7 +228,7 @@ footer{padding:22px 0}
 .community-form label{gap:5px;font-size:.88rem}
 .community-form input:not([type=checkbox]):not([type=file]),.community-form select,.community-form textarea{padding:9px 10px}
 @media(max-width:800px){
- .section{padding-top:52px;padding-bottom:52px}
+ .section{padding-top:30px;padding-bottom:30px}
  .about{gap:24px}
  .program-callout{padding:42px 0}
  .mission-layout{gap:18px}
@@ -245,7 +245,7 @@ footer{padding:22px 0}
  .event-copy,.event-study{padding:22px}
 }
 @media(max-width:520px){
- .section{padding-top:44px;padding-bottom:44px}
+ .section{padding-top:30px;padding-bottom:30px}
  .hero{min-height:500px}
  .hero .wrap{padding:48px 0}
  .note{margin-top:28px}
