@@ -106,10 +106,29 @@ Deno.serve(async (req) => {
       if (!tokenResponse.ok || !tokenData.access_token) throw new Error("Google authorization failed. Reconnect the Drive account.");
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (!validSignature(bytes, file.type)) return reply({ error: "The file content does not match its declared type." }, 400);
+      // Keep each media category in its own child folder inside the configured GGSSC Drive folder.
+      const categoryFolderName = type === "dastaar_photo" ? "Dastaar" : "ShabadRecitation";
+      const folderQuery = `name = '${categoryFolderName}' and '${folderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
+      const folderLookup = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(folderQuery)}&pageSize=100&fields=files(id,name)`, {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      });
+      const folderLookupData = await folderLookup.json();
+      if (!folderLookup.ok) throw new Error("Could not access the community upload folders in Google Drive.");
+      let categoryFolderId = folderLookupData.files?.[0]?.id;
+      if (!categoryFolderId) {
+        const createFolder = await fetch("https://www.googleapis.com/drive/v3/files?fields=id,name", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tokenData.access_token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ name: categoryFolderName, mimeType: "application/vnd.google-apps.folder", parents: [folderId] }),
+        });
+        const createdFolder = await createFolder.json();
+        if (!createFolder.ok || !createdFolder.id) throw new Error("Could not create the category folder in Google Drive.");
+        categoryFolderId = createdFolder.id;
+      }
       const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100) || "submission";
       driveFileName = `${type}_${Date.now()}_${cleanName}`;
       driveMimeType = file.type;
-      const metadata = { name: driveFileName, parents: [folderId], mimeType: file.type };
+      const metadata = { name: driveFileName, parents: [categoryFolderId], mimeType: file.type };
       const boundary = "ggssc_upload_boundary";
       const prefix = new TextEncoder().encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${file.type}\r\n\r\n`);
       const suffix = new TextEncoder().encode(`\r\n--${boundary}--`);
