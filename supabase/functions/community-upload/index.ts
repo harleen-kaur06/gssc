@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
     if (file instanceof File || driveLink) {
       if (type === "shabad_recitation" && driveLink) {
         // Accept only standard Google Drive file links; never fetch arbitrary user-supplied URLs.
-        const match = driveLink.match(/drive\\.google\\.com\\/(?:file\\/d\\/|open\\?id=)([a-zA-Z0-9_-]{10,100})/);
+        const match = driveLink.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=|\?id=)([a-zA-Z0-9_-]{10,100})/);
         if (!match) return reply({ error: "Please provide a valid Google Drive file-sharing link." }, 400);
         const sourceId = match[1];
         const clientId = Deno.env.get("GOOGLE_CLIENT_ID");
