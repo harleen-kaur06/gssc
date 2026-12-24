@@ -275,3 +275,75 @@ footer{padding:22px 0}
 .admin-brand{min-height:88px;padding:6px 0}
 .admin-brand .admin-logo{width:100%;max-width:190px;height:82px;object-fit:contain;object-position:left center}
 @media(max-width:800px){.admin-brand{min-height:70px}.admin-brand .admin-logo{max-width:160px;height:68px}}
+
+
+/* Desktop refinement: stronger branding, wider canvas and clearer section hierarchy. */
+@media(min-width:1200px){
+  .wrap{width:min(1320px,calc(100% - 88px))}
+  header{height:96px}
+  .nav{gap:36px}
+  .brand .logo{width:148px;height:78px;max-width:none}
+  nav{gap:34px;font-size:14px}
+  nav a:last-child{padding:12px 16px}
+  .hero{min-height:620px}
+  .hero .wrap{width:min(1320px,calc(100% - 88px));padding:76px 0}
+  .hero h1{font-size:clamp(64px,5.2vw,82px);max-width:650px}
+  .hero .wrap>p{font-size:17px;max-width:500px}
+  .hero-visual{right:max(4.5%,calc((100vw - 1320px)/2));width:min(45vw,590px);height:455px}
+  .section{padding-top:54px;padding-bottom:54px}
+  .section h2{font-size:clamp(42px,3.5vw,54px);margin:14px 0 28px}
+  .section-intro{font-size:15px;max-width:760px}
+  .about{gap:90px}
+  .about .lead{font-size:25px}
+  .about p{font-size:15px}
+  .cards{gap:20px}
+  .cards article{padding:32px;min-height:250px}
+  .cards h3,.updates h3{font-size:25px}
+  .cards p,.updates p{font-size:14px}
+  .audience-grid,.experience-grid,.resource-grid,.values-cards{gap:20px}
+  .audience-card{min-height:285px;padding:32px}
+  .audience-card h3{font-size:28px}
+  .audience-card p,.experience-grid p,.resource-card p,.values-cards p{font-size:14px}
+  .resource-card{min-height:220px;padding:27px}
+  .resource-card h3,.experience-grid h3,.values-cards h3{font-size:23px}
+  .activity-grid{grid-template-columns:repeat(4,1fr);gap:0 28px}
+  .activity-grid div{font-size:14px;padding:15px 0}
+  .program-callout{padding:66px 0}
+  .program-layout h2{font-size:54px}
+  .program-layout p{font-size:15px;max-width:760px}
+  .updates{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+  .social-grid{gap:18px}
+  .social-card{min-height:245px;padding:26px 24px}
+  .social-card h3{font-size:22px}
+  .social-card p{font-size:13px}
+  .mission-layout{gap:90px}
+  .mission-layout>p{font-size:15px}
+  .event-feature{gap:24px}
+  .event-copy,.event-study{padding:34px}
+  .community{padding:52px 0}
+  .community .wrap{width:min(1320px,calc(100% - 88px));column-gap:72px}
+  .community .wrap>h2{font-size:58px}
+  .community-submit-layout{padding-left:42px}
+  .community-form{padding:25px;gap:14px}
+  .footer-main{gap:55px;padding:42px 0 30px}
+  .footer-logo .logo{width:76px;height:76px}
+}
+@media(min-width:801px) and (max-width:1199px){
+  .wrap{width:min(1100px,calc(100% - 56px))}
+  header{height:88px}
+  .brand .logo{width:118px;height:68px;max-width:none}
+  nav{gap:20px}
+  .hero{min-height:560px}
+  .hero-visual{width:44vw;height:380px;right:3%}
+  .hero .wrap>p{max-width:390px}
+  .section{padding-top:42px;padding-bottom:42px}
+  .activity-grid{grid-template-columns:repeat(3,1fr)}
+  .audience-card{padding:22px;min-height:265px}
+  .community .wrap{column-gap:30px}
+  .community-submit-layout{padding-left:22px}
+  .footer-main{gap:24px}
+}
+@media(max-width:800px){
+  .brand .logo{width:54px;height:54px}
+  .footer-logo .logo{width:58px;height:58px}
+}
