@@ -91,6 +91,7 @@ Deno.serve(async (req) => {
     if (type === "dastaar_photo" && !(file instanceof File)) return reply({ error: "Please attach a photo." }, 400);
     if (type === "shabad_recitation" && (!shabadTitle || ((file instanceof File) === Boolean(driveLink)))) return reply({ error: "Please provide the Shabad title and either an audio file or a Google Drive link." }, 400);
     if (type !== "shabad_recitation" && driveLink) return reply({ error: "Google Drive links are currently supported for Shabad recitations only." }, 400);
+    if (type === "feedback" && file instanceof File) return reply({ error: "Feedback submissions do not accept file attachments." }, 400);
     if (file instanceof File) {
       if (file.size < 1 || file.size > maxBytes) return reply({ error: "Files must be smaller than 12 MB." }, 400);
       const allowed = type === "dastaar_photo" ? ["image/jpeg", "image/png", "image/webp"] : audioTypes;
