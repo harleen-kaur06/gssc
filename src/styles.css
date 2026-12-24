@@ -123,3 +123,9 @@
 .community-form .honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 .submission-notice{margin:0;color:#244b38;font-weight:600}
 @media(max-width:760px){.community-submit-layout{grid-template-columns:1fr;gap:20px}.community-form{padding:19px}}
+
+.side-submenu{display:grid;gap:2px;margin:0 0 7px 10px;padding-left:10px;border-left:1px solid rgba(255,255,255,.18)}
+.side-menu .side-submenu button{font-size:11px;padding:9px 10px;color:#c4d1da;background:transparent}
+.side-menu .side-submenu button.active{background:#24485b;color:#fff}
+.side-menu .side-submenu button span{font-size:10px;min-width:20px}
+.submission-review .section-intro{max-width:760px}
