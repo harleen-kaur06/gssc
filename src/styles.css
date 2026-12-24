@@ -256,3 +256,10 @@ footer{padding:22px 0}
  .values-cards article{padding:18px}
  .community{padding:28px 0}
 }
+
+/* New identity mark: use the repository's supplied Logo.webp without a text wordmark. */
+.brand .logo{width:54px;height:54px;border-radius:0;object-fit:contain}
+.footer-logo .logo{width:58px;height:58px;background:transparent;padding:0}
+.portal-logo{display:block;width:112px;height:112px;object-fit:contain;margin:0 auto 22px}
+.admin-brand{justify-content:center;min-height:54px}
+.admin-brand .admin-logo{display:block;width:100%;max-width:154px;height:58px;object-fit:contain;object-position:left center}
