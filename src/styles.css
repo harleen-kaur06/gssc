@@ -129,3 +129,5 @@
 .side-menu .side-submenu button.active{background:#24485b;color:#fff}
 .side-menu .side-submenu button span{font-size:10px;min-width:20px}
 .submission-review .section-intro{max-width:760px}
+
+.upload-guidelines{padding:14px 16px;border:1px solid #e7d7b3;background:#fbf7ed;border-radius:10px;color:#24394a;font-size:13px;line-height:1.55}.upload-guidelines strong{display:block;margin-bottom:5px}.upload-guidelines p{margin:4px 0}
