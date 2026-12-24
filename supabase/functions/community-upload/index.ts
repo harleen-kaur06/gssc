@@ -8,6 +8,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const allowedOrigin = "https://harleen-kaur06.github.io";
 const folderId = Deno.env.get("GOOGLE_DRIVE_FOLDER_ID") ?? "";
 const maxBytes = 12 * 1024 * 1024;
+const maxDriveLinkBytes = 200 * 1024 * 1024;
+const audioTypes = ["audio/mpeg", "audio/wav", "audio/x-wav", "audio/mp4", "audio/x-m4a", "audio/ogg"];
 const corsHeaders = {
   "Access-Control-Allow-Origin": allowedOrigin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -44,6 +46,25 @@ function validSignature(bytes: Uint8Array, mime: string) {
   return false;
 }
 
+async function getOrCreateCategoryFolder(parentId: string, name: string, auth: HeadersInit) {
+  const query = `name = '${name}' and '${parentId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
+  const lookup = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&pageSize=100&fields=files(id,name)`, { headers: auth });
+  const data = await lookup.json();
+  if (!lookup.ok) throw new Error("Could not access the community upload folders in Google Drive.");
+  let id = data.files?.[0]?.id;
+  if (!id) {
+    const createdResponse = await fetch("https://www.googleapis.com/drive/v3/files?fields=id,name", {
+      method: "POST",
+      headers: { ...Object.fromEntries(new Headers(auth).entries()), "Content-Type": "application/json" },
+      body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder", parents: [parentId] }),
+    });
+    const created = await createdResponse.json();
+    if (!createdResponse.ok || !created.id) throw new Error("Could not create the category folder in Google Drive.");
+    id = created.id;
+  }
+  return id as string;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.headers.get("origin") !== allowedOrigin) return reply({ error: "Origin not allowed." }, 403);
@@ -58,6 +79,7 @@ Deno.serve(async (req) => {
     const message = safeText(form.get("message"), 2000);
     const eventSlug = safeText(form.get("eventSlug"), 120);
     const shabadTitle = safeText(form.get("shabadTitle"), 180);
+    const driveLink = safeText(form.get("driveLink"), 1000);
     const guardianConsent = form.get("guardianConsent") === "true";
     const publicationConsent = form.get("publicationConsent") === "true";
     const file = form.get("file");
@@ -67,12 +89,11 @@ Deno.serve(async (req) => {
     if (type !== "feedback" && !guardianConsent) return reply({ error: "A parent or guardian must provide consent for media submissions." }, 400);
     if (type === "feedback" && !message) return reply({ error: "Please enter your feedback." }, 400);
     if (type === "dastaar_photo" && !(file instanceof File)) return reply({ error: "Please attach a photo." }, 400);
-    if (type === "shabad_recitation" && (!(file instanceof File) || !shabadTitle)) return reply({ error: "Please provide the Shabad title and an audio recording." }, 400);
+    if (type === "shabad_recitation" && (!shabadTitle || ((file instanceof File) === Boolean(driveLink)))) return reply({ error: "Please provide the Shabad title and either an audio file or a Google Drive link." }, 400);
+    if (type !== "shabad_recitation" && driveLink) return reply({ error: "Google Drive links are currently supported for Shabad recitations only." }, 400);
     if (file instanceof File) {
       if (file.size < 1 || file.size > maxBytes) return reply({ error: "Files must be smaller than 12 MB." }, 400);
-      const allowed = type === "dastaar_photo"
-        ? ["image/jpeg", "image/png", "image/webp"]
-        : ["audio/mpeg", "audio/wav", "audio/x-wav", "audio/mp4", "audio/x-m4a", "audio/ogg"];
+      const allowed = type === "dastaar_photo" ? ["image/jpeg", "image/png", "image/webp"] : audioTypes;
       if (!allowed.includes(file.type)) return reply({ error: "Unsupported file type." }, 400);
     }
 
@@ -92,56 +113,79 @@ Deno.serve(async (req) => {
     let driveFileId = "";
     let driveFileName = "";
     let driveMimeType = "";
-    if (file instanceof File) {
-      const clientId = Deno.env.get("GOOGLE_CLIENT_ID");
-      const clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET");
-      const refreshToken = Deno.env.get("GOOGLE_REFRESH_TOKEN");
-      if (!clientId || !clientSecret || !refreshToken) throw new Error("Google Drive integration is not fully configured.");
-      const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" }),
-      });
-      const tokenData = await tokenResponse.json();
-      if (!tokenResponse.ok || !tokenData.access_token) throw new Error("Google authorization failed. Reconnect the Drive account.");
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      if (!validSignature(bytes, file.type)) return reply({ error: "The file content does not match its declared type." }, 400);
-      // Keep each media category in its own child folder inside the configured GGSSC Drive folder.
-      const categoryFolderName = type === "dastaar_photo" ? "Dastaar" : "ShabadRecitation";
-      const folderQuery = `name = '${categoryFolderName}' and '${folderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
-      const folderLookup = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(folderQuery)}&pageSize=100&fields=files(id,name)`, {
-        headers: { Authorization: `Bearer ${tokenData.access_token}` },
-      });
-      const folderLookupData = await folderLookup.json();
-      if (!folderLookup.ok) throw new Error("Could not access the community upload folders in Google Drive.");
-      let categoryFolderId = folderLookupData.files?.[0]?.id;
-      if (!categoryFolderId) {
-        const createFolder = await fetch("https://www.googleapis.com/drive/v3/files?fields=id,name", {
+    if (file instanceof File || driveLink) {
+      if (type === "shabad_recitation" && driveLink) {
+        // Accept only standard Google Drive file links; never fetch arbitrary user-supplied URLs.
+        const match = driveLink.match(/drive\\.google\\.com\\/(?:file\\/d\\/|open\\?id=)([a-zA-Z0-9_-]{10,100})/);
+        if (!match) return reply({ error: "Please provide a valid Google Drive file-sharing link." }, 400);
+        const sourceId = match[1];
+        const clientId = Deno.env.get("GOOGLE_CLIENT_ID");
+        const clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET");
+        const refreshToken = Deno.env.get("GOOGLE_REFRESH_TOKEN");
+        if (!clientId || !clientSecret || !refreshToken) throw new Error("Google Drive integration is not fully configured.");
+        const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
           method: "POST",
-          headers: { Authorization: `Bearer ${tokenData.access_token}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ name: categoryFolderName, mimeType: "application/vnd.google-apps.folder", parents: [folderId] }),
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" }),
         });
-        const createdFolder = await createFolder.json();
-        if (!createFolder.ok || !createdFolder.id) throw new Error("Could not create the category folder in Google Drive.");
-        categoryFolderId = createdFolder.id;
+        const tokenData = await tokenResponse.json();
+        if (!tokenResponse.ok || !tokenData.access_token) throw new Error("Google authorization failed. Reconnect the Drive account.");
+        const auth = { Authorization: `Bearer ${tokenData.access_token}` };
+        const sourceResponse = await fetch(`https://www.googleapis.com/drive/v3/files/${sourceId}?supportsAllDrives=true&fields=id,name,mimeType,size,trashed`, { headers: auth });
+        const source = await sourceResponse.json();
+        if (!sourceResponse.ok || source.trashed) return reply({ error: "GGSSC could not access that Drive file. Check that General access is set to Anyone with the link – Viewer." }, 400);
+        if (!audioTypes.includes(source.mimeType)) return reply({ error: "The linked file must be an MP3, WAV, M4A or OGG audio recording." }, 400);
+        const sourceSize = Number(source.size || 0);
+        if (!sourceSize || sourceSize > maxDriveLinkBytes) return reply({ error: "Google Drive recordings must be no larger than 200 MB." }, 400);
+        const categoryFolderId = await getOrCreateCategoryFolder(folderId, "ShabadRecitation", auth);
+        const safeName = String(source.name || "shabad-recitation").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
+        const copyResponse = await fetch(`https://www.googleapis.com/drive/v3/files/${sourceId}/copy?supportsAllDrives=true&fields=id,name,mimeType`, {
+          method: "POST",
+          headers: { ...auth, "Content-Type": "application/json" },
+          body: JSON.stringify({ name: `shabad_${Date.now()}_${safeName}`, parents: [categoryFolderId] }),
+        });
+        const copied = await copyResponse.json();
+        if (!copyResponse.ok || !copied.id) {
+          console.error("GGSSC Google Drive copy failed:", copied);
+          return reply({ error: "GGSSC could not copy this recording. Please confirm the file allows viewers to download or copy it, then try again." }, 400);
+        }
+        driveFileId = copied.id;
+        driveFileName = `Google Drive link · ${copied.name || safeName}`;
+        driveMimeType = copied.mimeType || source.mimeType;
+      } else if (file instanceof File) {
+        const clientId = Deno.env.get("GOOGLE_CLIENT_ID");
+        const clientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET");
+        const refreshToken = Deno.env.get("GOOGLE_REFRESH_TOKEN");
+        if (!clientId || !clientSecret || !refreshToken) throw new Error("Google Drive integration is not fully configured.");
+        const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" }),
+        });
+        const tokenData = await tokenResponse.json();
+        if (!tokenResponse.ok || !tokenData.access_token) throw new Error("Google authorization failed. Reconnect the Drive account.");
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (!validSignature(bytes, file.type)) return reply({ error: "The file content does not match its declared type." }, 400);
+        const categoryFolderName = type === "dastaar_photo" ? "Dastaar" : "ShabadRecitation";
+        const categoryFolderId = await getOrCreateCategoryFolder(folderId, categoryFolderName, { Authorization: `Bearer ${tokenData.access_token}` });
+        const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100) || "submission";
+        driveFileName = `${type}_${Date.now()}_${cleanName}`;
+        driveMimeType = file.type;
+        const metadata = { name: driveFileName, parents: [categoryFolderId], mimeType: file.type };
+        const boundary = "ggssc_upload_boundary";
+        const prefix = new TextEncoder().encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${file.type}\r\n\r\n`);
+        const suffix = new TextEncoder().encode(`\r\n--${boundary}--`);
+        const body = new Uint8Array(prefix.length + bytes.length + suffix.length);
+        body.set(prefix); body.set(bytes, prefix.length); body.set(suffix, prefix.length + bytes.length);
+        const upload = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tokenData.access_token}`, "Content-Type": `multipart/related; boundary=${boundary}` },
+          body,
+        });
+        const uploaded = await upload.json();
+        if (!upload.ok || !uploaded.id) throw new Error("Google Drive upload failed.");
+        driveFileId = uploaded.id;
       }
-      const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100) || "submission";
-      driveFileName = `${type}_${Date.now()}_${cleanName}`;
-      driveMimeType = file.type;
-      const metadata = { name: driveFileName, parents: [categoryFolderId], mimeType: file.type };
-      const boundary = "ggssc_upload_boundary";
-      const prefix = new TextEncoder().encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${file.type}\r\n\r\n`);
-      const suffix = new TextEncoder().encode(`\r\n--${boundary}--`);
-      const body = new Uint8Array(prefix.length + bytes.length + suffix.length);
-      body.set(prefix); body.set(bytes, prefix.length); body.set(suffix, prefix.length + bytes.length);
-      const upload = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${tokenData.access_token}`, "Content-Type": `multipart/related; boundary=${boundary}` },
-        body,
-      });
-      const uploaded = await upload.json();
-      if (!upload.ok || !uploaded.id) throw new Error("Google Drive upload failed.");
-      driveFileId = uploaded.id;
     }
 
     const { error: insertError } = await admin.from("community_submissions").insert({
