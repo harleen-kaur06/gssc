@@ -263,3 +263,10 @@ footer{padding:22px 0}
 .portal-logo{display:block;width:112px;height:112px;object-fit:contain;margin:0 auto 22px}
 .admin-brand{justify-content:center;min-height:54px}
 .admin-brand .admin-logo{display:block;width:100%;max-width:154px;height:58px;object-fit:contain;object-position:left center}
+
+
+/* Staff workspace uses the sidebar as its only navigation; no public header above it. */
+.dashboard{min-height:100vh}
+.portal{min-height:100vh}
+@media(min-width:801px){.dashboard aside{position:sticky;top:0;height:100vh;min-height:100vh;overflow-y:auto;align-self:start}.dash-main{min-height:100vh}}
+@media(max-width:800px){.dashboard aside{grid-template-columns:minmax(0,1fr);gap:10px}.dashboard aside .admin-brand{justify-content:flex-start}.dashboard aside p{display:block;margin:2px 0 0}.dashboard aside>a:not(.brand){display:block}.dashboard aside .side-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.sidebottom{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}.sidebottom button{margin-left:auto}}
