@@ -131,3 +131,7 @@
 .submission-review .section-intro{max-width:760px}
 
 .upload-guidelines{padding:14px 16px;border:1px solid #e7d7b3;background:#fbf7ed;border-radius:10px;color:#24394a;font-size:13px;line-height:1.55}.upload-guidelines strong{display:block;margin-bottom:5px}.upload-guidelines p{margin:4px 0}
+
+/* Keep upload guidance readable against the community section's light card. */
+.community-submit-layout .upload-guidelines{color:#24394a!important;background:#fbf7ed;border-color:#e7d7b3}
+.community-submit-layout .upload-guidelines p,.community-submit-layout .upload-guidelines strong{color:#24394a!important}
