@@ -10,6 +10,8 @@ const folderId = Deno.env.get("GOOGLE_DRIVE_FOLDER_ID") ?? "";
 const maxBytes = 12 * 1024 * 1024;
 const maxDriveLinkBytes = 200 * 1024 * 1024;
 const audioTypes = ["audio/mpeg", "audio/wav", "audio/x-wav", "audio/mp4", "audio/x-m4a", "audio/ogg"];
+const videoTypes = ["video/mp4"];
+const shabadMediaTypes = [...audioTypes, ...videoTypes];
 const corsHeaders = {
   "Access-Control-Allow-Origin": allowedOrigin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -41,7 +43,7 @@ function validSignature(bytes: Uint8Array, mime: string) {
   if (mime === "image/webp") return String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
   if (mime === "audio/wav" || mime === "audio/x-wav") return String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WAVE";
   if (mime === "audio/mpeg") return starts(0x49, 0x44, 0x33) || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
-  if (mime === "audio/mp4" || mime === "audio/x-m4a") return String.fromCharCode(...bytes.slice(4, 8)) === "ftyp";
+  if (mime === "audio/mp4" || mime === "audio/x-m4a" || mime === "video/mp4") return String.fromCharCode(...bytes.slice(4, 8)) === "ftyp";
   if (mime === "audio/ogg") return String.fromCharCode(...bytes.slice(0, 4)) === "OggS";
   return false;
 }
@@ -94,7 +96,7 @@ Deno.serve(async (req) => {
     if (type === "feedback" && file instanceof File) return reply({ error: "Feedback submissions do not accept file attachments." }, 400);
     if (file instanceof File) {
       if (file.size < 1 || file.size > maxBytes) return reply({ error: "Files must be smaller than 12 MB." }, 400);
-      const allowed = type === "dastaar_photo" ? ["image/jpeg", "image/png", "image/webp"] : audioTypes;
+      const allowed = type === "dastaar_photo" ? ["image/jpeg", "image/png", "image/webp"] : shabadMediaTypes;
       if (!allowed.includes(file.type)) return reply({ error: "Unsupported file type." }, 400);
     }
 
@@ -135,7 +137,7 @@ Deno.serve(async (req) => {
         const sourceResponse = await fetch(`https://www.googleapis.com/drive/v3/files/${sourceId}?supportsAllDrives=true&fields=id,name,mimeType,size,trashed`, { headers: auth });
         const source = await sourceResponse.json();
         if (!sourceResponse.ok || source.trashed) return reply({ error: "GGSSC could not access that Drive file. Check that General access is set to Anyone with the link – Viewer." }, 400);
-        if (!audioTypes.includes(source.mimeType)) return reply({ error: "The linked file must be an MP3, WAV, M4A or OGG audio recording." }, 400);
+        if (!shabadMediaTypes.includes(source.mimeType)) return reply({ error: "The linked file must be MP3, WAV, M4A or OGG audio, or an MP4 video." }, 400);
         const sourceSize = Number(source.size || 0);
         if (!sourceSize || sourceSize > maxDriveLinkBytes) return reply({ error: "Google Drive recordings must be no larger than 200 MB." }, 400);
         const categoryFolderId = await getOrCreateCategoryFolder(folderId, "ShabadRecitation", auth);
