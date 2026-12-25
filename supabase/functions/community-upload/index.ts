@@ -76,6 +76,17 @@ Deno.serve(async (req) => {
     const form = await req.formData();
     // Quiet honeypot field; legitimate users leave it blank.
     if (safeText(form.get("website"), 200)) return reply({ ok: true });
+    const turnstileToken = safeText(form.get("turnstileToken"), 2048);
+    const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
+    if (!turnstileToken || !turnstileSecret) return reply({ error: "Security verification failed. Please refresh and try again." }, 403);
+    const verification = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ secret: turnstileSecret, response: turnstileToken }),
+    });
+    const verificationResult = await verification.json();
+    if (!verification.ok || verificationResult.success !== true || (verificationResult.hostname && verificationResult.hostname !== "harleen-kaur06.github.io")) {
+      return reply({ error: "Security verification failed. Please try again." }, 403);
+    }
     const type = safeText(form.get("submissionType"), 30);
     const displayName = safeText(form.get("displayName"), 80);
     const message = safeText(form.get("message"), 2000);
