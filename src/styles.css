@@ -430,3 +430,5 @@ footer{padding:22px 0}
 .registration-success>strong{display:block;font-size:clamp(28px,6vw,42px);color:#102a43;margin:18px 0;letter-spacing:.04em}
 .registration-success p{color:var(--muted);line-height:1.7;margin-bottom:24px}
 @media(max-width:560px){.registration-page{padding:32px 14px 48px}.registration-two{grid-template-columns:1fr;gap:15px}.registration-form,.registration-success{border-radius:12px}.nav-register{padding:8px 10px}}
+
+.registration-back{display:inline-flex;align-items:center;gap:8px;margin:0 0 22px;color:var(--teal);font-size:13px;font-weight:700;padding:10px 0}.registration-back:hover{text-decoration:underline}.registration-back:focus-visible{outline:2px solid var(--teal);outline-offset:4px;border-radius:3px}
