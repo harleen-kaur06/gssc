@@ -106,6 +106,21 @@ Deno.serve(async (req) => {
     if (!supabaseUrl || !secretKey || !folderId) throw new Error("Backend configuration is incomplete.");
     const admin = createClient(supabaseUrl, secretKey, { auth: { persistSession: false } });
 
+    // Enforce portal-managed availability on the server, not only in the public UI.
+    const { data: submissionSettings, error: settingsError } = await admin
+      .from("community_submission_settings")
+      .select("dastaar_enabled, shabad_enabled")
+      .eq("id", 1)
+      .single();
+    if (settingsError || !submissionSettings) throw new Error("Community submission settings are unavailable.");
+    if (type === "dastaar_photo" && !submissionSettings.dastaar_enabled) {
+      return reply({ error: "Dastaar photo submissions are currently closed." }, 403);
+    }
+    if (type === "shabad_recitation" && !submissionSettings.shabad_enabled) {
+      return reply({ error: "Shabad recitation submissions are currently closed." }, 403);
+    }
+
+
     // Database-backed per-IP limit (3 submissions per hour). The IP is hashed and not stored.
     const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const ipHash = await sha256(forwarded);
