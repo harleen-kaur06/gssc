@@ -50,15 +50,21 @@ const backupName = backupPath.split("/").pop();
 const backupStat = await stat(backupPath);
 const fileBytes = await readFile(backupPath);
 const metadata = { name: backupName, parents: [backupFolderId], description: `GGSSC Supabase database backup; size ${backupStat.size} bytes.` };
-const form = new FormData();
-form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
-form.append("file", new Blob([fileBytes], { type: "application/gzip" }), backupName);
-
-const uploaded = await driveJson("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,createdTime,webViewLink", {
+const sessionResponse = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,size,createdTime,webViewLink", {
   method: "POST",
-  body: form,
+  headers: { ...auth, "Content-Type": "application/json", "X-Upload-Content-Type": "application/gzip", "X-Upload-Content-Length": String(fileBytes.length) },
+  body: JSON.stringify(metadata),
 });
-if (!uploaded.id) throw new Error("Google Drive did not confirm the backup upload.");
+if (!sessionResponse.ok) throw new Error("Could not start the Google Drive backup upload.");
+const uploadUrl = sessionResponse.headers.get("location");
+if (!uploadUrl) throw new Error("Google Drive did not return a resumable upload URL.");
+const uploadResponse = await fetch(uploadUrl, {
+  method: "PUT",
+  headers: { "Content-Type": "application/gzip", "Content-Length": String(fileBytes.length) },
+  body: fileBytes,
+});
+const uploaded = await uploadResponse.json().catch(() => ({}));
+if (!uploadResponse.ok || !uploaded.id) throw new Error(uploaded.error?.message || "Google Drive did not confirm the backup upload.");
 console.log(`Uploaded ${uploaded.name} (${uploaded.size || backupStat.size} bytes) to the private Backups folder.`);
 
 // Keep the latest 30 days of backups in Drive.
