@@ -34,7 +34,9 @@ Deno.serve(async (req) => {
       if (!allowed[category]?.includes(body.action)) return json({ error: "Unsupported activity." }, 400);
       const details = body.details && typeof body.details === "object" ? body.details : {};
       const safeDetails = Object.fromEntries(Object.entries(details).filter(([k,v]) => ["title","status","kind"].includes(k) && ["string","number","boolean"].includes(typeof v)));
-      const { error } = await admin.from("staff_activity_logs").insert({ category, action: body.action, actor_id: userData.user.id, actor_email: userData.user.email || null, entity_type: typeof body.entityType === "string" ? body.entityType.slice(0,60) : null, entity_id: typeof body.entityId === "string" ? body.entityId.slice(0,80) : null, details: safeDetails });
+      const locationCountry = (req.headers.get("cf-ipcountry") || req.headers.get("x-vercel-ip-country") || req.headers.get("x-geo-country") || "Unknown").slice(0,80);
+      const locationCity = (req.headers.get("cf-ipcity") || req.headers.get("x-vercel-ip-city") || req.headers.get("x-geo-city") || "Unknown").slice(0,100);
+      const { error } = await admin.from("staff_activity_logs").insert({ category, action: body.action, actor_id: userData.user.id, actor_email: userData.user.email || null, location_country: category === "login" ? locationCountry : "Unknown", location_city: category === "login" ? locationCity : "Unknown", entity_type: typeof body.entityType === "string" ? body.entityType.slice(0,60) : null, entity_id: typeof body.entityId === "string" ? body.entityId.slice(0,80) : null, details: safeDetails });
       if (error) return json({ error: "Activity could not be recorded." }, 500);
       return json({ ok: true });
     }
@@ -57,7 +59,7 @@ Deno.serve(async (req) => {
     const { data: staff } = await admin.from("staff_roles").select("role").eq("user_id", userData.user.id).maybeSingle();
     if (staff?.role !== "admin") return json({ error: "Administrator access required." }, 403);
     const [activity, visits, total] = await Promise.all([
-      admin.from("staff_activity_logs").select("id,category,action,actor_email,entity_type,entity_id,details,created_at").order("created_at", { ascending: false }).limit(1000),
+      admin.from("staff_activity_logs").select("id,category,action,actor_email,location_country,location_city,entity_type,entity_id,details,created_at").order("created_at", { ascending: false }).limit(1000),
       admin.from("site_visit_daily").select("visit_date,country,city,page_path,visits").order("visit_date", { ascending: false }).range(0,9999),
       admin.from("site_visit_daily").select("visits")
     ]);
