@@ -17,7 +17,7 @@ Deno.serve(async (req) => {
       const country = (req.headers.get("cf-ipcountry") || req.headers.get("x-vercel-ip-country") || req.headers.get("x-geo-country") || req.headers.get("x-country") || "Unknown").slice(0, 80);
       const city = (req.headers.get("cf-ipcity") || req.headers.get("x-vercel-ip-city") || req.headers.get("x-geo-city") || req.headers.get("x-city") || "Unknown").slice(0, 100);
       const page = typeof body.page === "string" && /^\/[a-zA-Z0-9/_-]{0,180}$/.test(body.page) ? body.page : "/";
-      const { error } = await admin.from("site_visit_events").insert({ country, city, page_path: page });
+      const { error } = await admin.rpc("increment_site_visit", { p_country: country, p_city: city, p_page_path: page });
       if (error) return json({ error: "Visit could not be recorded." }, 500);
       return json({ ok: true });
     }
@@ -43,26 +43,26 @@ Deno.serve(async (req) => {
   if (req.method === "GET") {
     const auth = req.headers.get("Authorization") || "";
     if (!auth) {
-      const { count, error } = await admin.from("site_visit_events").select("*", { count: "exact", head: true });
+      const { data, error } = await admin.from("site_visit_daily").select("visits");
       if (error) return json({ error: "Visit count unavailable." }, 500);
-      return json({ totalVisits: count || 0 });
+      return json({ totalVisits: (data || []).reduce((sum, row) => sum + Number(row.visits || 0), 0) });
     }
     const jwt = auth.replace(/^Bearer\s+/i, "");
     const { data: userData, error: userError } = await admin.auth.getUser(jwt);
     if (userError || !userData.user) {
-      const { count, error } = await admin.from("site_visit_events").select("*", { count: "exact", head: true });
+      const { data, error } = await admin.from("site_visit_daily").select("visits");
       if (error) return json({ error: "Visit count unavailable." }, 500);
-      return json({ totalVisits: count || 0 });
+      return json({ totalVisits: (data || []).reduce((sum, row) => sum + Number(row.visits || 0), 0) });
     }
     const { data: staff } = await admin.from("staff_roles").select("role").eq("user_id", userData.user.id).maybeSingle();
     if (staff?.role !== "admin") return json({ error: "Administrator access required." }, 403);
     const [activity, visits, total] = await Promise.all([
       admin.from("staff_activity_logs").select("id,category,action,actor_email,entity_type,entity_id,details,created_at").order("created_at", { ascending: false }).limit(1000),
-      admin.from("site_visit_events").select("country,city,page_path,created_at").order("created_at", { ascending: false }).limit(10000),
-      admin.from("site_visit_events").select("*", { count: "exact", head: true })
+      admin.from("site_visit_daily").select("visit_date,country,city,page_path,visits").order("visit_date", { ascending: false }).limit(10000),
+      admin.from("site_visit_daily").select("visits")
     ]);
     if (activity.error || visits.error || total.error) return json({ error: "Analytics could not be loaded." }, 500);
-    return json({ activity: activity.data || [], visits: visits.data || [], totalVisits: total.count || 0 });
+    return json({ activity: activity.data || [], visits: visits.data || [], totalVisits: (total.data || []).reduce((sum, row) => sum + Number(row.visits || 0), 0) });
   }
   return json({ error: "Method not allowed." }, 405);
 });
