@@ -10,11 +10,12 @@ Deno.serve(async (req) => {
   if (!url || !serviceKey) return json({ error: "Analytics service is not configured." }, 500);
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
   if (req.method === "POST") {
+    if (req.headers.get("origin") !== "https://harleen-kaur06.github.io") return json({ error: "Origin not allowed." }, 403);
     let body: any;
     try { body = await req.json(); } catch { return json({ error: "Invalid request." }, 400); }
     if (body?.type === "visit") {
-      const country = (req.headers.get("cf-ipcountry") || req.headers.get("x-vercel-ip-country") || "Unknown").slice(0, 80);
-      const city = (req.headers.get("cf-ipcity") || req.headers.get("x-vercel-ip-city") || "Unknown").slice(0, 100);
+      const country = (req.headers.get("cf-ipcountry") || req.headers.get("x-vercel-ip-country") || req.headers.get("x-geo-country") || req.headers.get("x-country") || "Unknown").slice(0, 80);
+      const city = (req.headers.get("cf-ipcity") || req.headers.get("x-vercel-ip-city") || req.headers.get("x-geo-city") || req.headers.get("x-city") || "Unknown").slice(0, 100);
       const page = typeof body.page === "string" && /^\/[a-zA-Z0-9/_-]{0,180}$/.test(body.page) ? body.page : "/";
       const { error } = await admin.from("site_visit_events").insert({ country, city, page_path: page });
       if (error) return json({ error: "Visit could not be recorded." }, 500);
@@ -24,8 +25,7 @@ Deno.serve(async (req) => {
       const auth = req.headers.get("Authorization") || "";
       const jwt = auth.replace(/^Bearer\s+/i, "");
       if (!jwt) return json({ error: "Unauthorized." }, 401);
-      const userClient = createClient(url, secrets.anon || Deno.env.get("SUPABASE_ANON_KEY") || "", { global: { headers: { Authorization: `Bearer ${jwt}` } }, auth: { persistSession: false } });
-      const { data: userData, error: userError } = await userClient.auth.getUser(jwt);
+      const { data: userData, error: userError } = await admin.auth.getUser(jwt);
       if (userError || !userData.user) return json({ error: "Unauthorized." }, 401);
       const { data: staff } = await admin.from("staff_roles").select("role").eq("user_id", userData.user.id).maybeSingle();
       if (!staff?.role) return json({ error: "Staff access required." }, 403);
@@ -48,8 +48,7 @@ Deno.serve(async (req) => {
       return json({ totalVisits: count || 0 });
     }
     const jwt = auth.replace(/^Bearer\s+/i, "");
-    const userClient = createClient(url, secrets.anon || Deno.env.get("SUPABASE_ANON_KEY") || "", { global: { headers: { Authorization: `Bearer ${jwt}` } }, auth: { persistSession: false } });
-    const { data: userData, error: userError } = await userClient.auth.getUser(jwt);
+    const { data: userData, error: userError } = await admin.auth.getUser(jwt);
     if (userError || !userData.user) {
       const { count, error } = await admin.from("site_visit_events").select("*", { count: "exact", head: true });
       if (error) return json({ error: "Visit count unavailable." }, 500);
