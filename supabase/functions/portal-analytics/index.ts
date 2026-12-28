@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
   if (req.method === "GET") {
     const auth = req.headers.get("Authorization") || "";
     if (!auth) {
-      const { data, error } = await admin.from("site_visit_daily").select("visits");
+      const { data, error } = await admin.from("site_visit_daily").select("visits").range(0,9999);
       if (error) return json({ error: "Visit count unavailable." }, 500);
       return json({ totalVisits: (data || []).reduce((sum, row) => sum + Number(row.visits || 0), 0) });
     }
@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
     if (staff?.role !== "admin") return json({ error: "Administrator access required." }, 403);
     const [activity, visits, total] = await Promise.all([
       admin.from("staff_activity_logs").select("id,category,action,actor_email,entity_type,entity_id,details,created_at").order("created_at", { ascending: false }).limit(1000),
-      admin.from("site_visit_daily").select("visit_date,country,city,page_path,visits").order("visit_date", { ascending: false }).limit(10000),
+      admin.from("site_visit_daily").select("visit_date,country,city,page_path,visits").order("visit_date", { ascending: false }).range(0,9999),
       admin.from("site_visit_daily").select("visits")
     ]);
     if (activity.error || visits.error || total.error) return json({ error: "Analytics could not be loaded." }, 500);
