@@ -50,7 +50,11 @@ Deno.serve(async (req) => {
     const jwt = auth.replace(/^Bearer\s+/i, "");
     const userClient = createClient(url, secrets.anon || Deno.env.get("SUPABASE_ANON_KEY") || "", { global: { headers: { Authorization: `Bearer ${jwt}` } }, auth: { persistSession: false } });
     const { data: userData, error: userError } = await userClient.auth.getUser(jwt);
-    if (userError || !userData.user) return json({ error: "Unauthorized." }, 401);
+    if (userError || !userData.user) {
+      const { count, error } = await admin.from("site_visit_events").select("*", { count: "exact", head: true });
+      if (error) return json({ error: "Visit count unavailable." }, 500);
+      return json({ totalVisits: count || 0 });
+    }
     const { data: staff } = await admin.from("staff_roles").select("role").eq("user_id", userData.user.id).maybeSingle();
     if (staff?.role !== "admin") return json({ error: "Administrator access required." }, 403);
     const [activity, visits, total] = await Promise.all([
