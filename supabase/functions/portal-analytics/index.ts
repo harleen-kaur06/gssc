@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
       if (userError || !userData.user) return json({ error: "Unauthorized." }, 401);
       const { data: staff } = await admin.from("staff_roles").select("role").eq("user_id", userData.user.id).maybeSingle();
       if (!staff?.role) return json({ error: "Staff access required." }, 403);
-      const allowed: Record<string,string[]> = { login: ["login_success","logout"], content: ["content_created","content_updated","content_deleted"], participants: ["participant_status_changed"], submissions: ["submission_approved","submission_private","submission_rejected"], settings: ["submission_settings_updated"] };
+      const allowed: Record<string,string[]> = { login: ["login_success","logout"], content: ["content_created","content_updated","content_deleted"], participants: ["participant_status_changed"], submissions: ["submission_approved","submission_private","submission_rejected"], settings: ["submission_settings_updated","audit_record_updated","audit_record_deleted"] };
       const category = body.category;
       if (!allowed[category]?.includes(body.action)) return json({ error: "Unsupported activity." }, 400);
       const details = body.details && typeof body.details === "object" ? body.details : {};
