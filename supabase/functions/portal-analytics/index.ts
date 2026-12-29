@@ -4,9 +4,9 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = Deno.env.get("SUPABASE_URL")!;
-  let secrets: Record<string,string> = {};
-  try { secrets = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}"); } catch {}
-  const serviceKey = secrets.default;
+  // Supabase Edge Function secret is stored as SECRET_KEYS and contains
+  // the raw sb_secret_ API key (not a JSON object).
+  const serviceKey = Deno.env.get("SECRET_KEYS");
   if (!url || !serviceKey) return json({ error: "Analytics service is not configured." }, 500);
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
   if (req.method === "POST") {
