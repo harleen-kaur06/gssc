@@ -129,7 +129,15 @@ Deno.serve(async (req) => {
       .select("dastaar_enabled, shabad_enabled")
       .eq("id", 1)
       .single();
-    if (settingsError || !submissionSettings) throw new Error("Community submission settings are unavailable.");
+    if (settingsError || !submissionSettings) {
+      console.error("GGSSC community settings lookup failed:", {
+        code: settingsError?.code,
+        message: settingsError?.message,
+        details: settingsError?.details,
+        hint: settingsError?.hint,
+      });
+      throw new Error("Community submission settings could not be read. Please contact GGSSC support.");
+    }
     if (type === "dastaar_photo" && !submissionSettings.dastaar_enabled) {
       return reply({ error: "Dastaar photo submissions are currently closed." }, 403);
     }
