@@ -67,14 +67,20 @@ Deno.serve(async (req) => {
     const { data: staff, error: staffError } = await userClient.from("staff_roles")
       .select("role").eq("user_id", userData.user.id).maybeSingle();
     if (staffError) return json({ error: "Administrator role could not be verified." }, 403);
-    if (staff?.role !== "admin") return json({ error: "Administrator access required." }, 403);
-    const [activity, visits, total] = await Promise.all([
-      admin.from("staff_activity_logs").select("id,category,action,actor_email,location_country,location_city,entity_type,entity_id,details,created_at").order("created_at", { ascending: false }).limit(1000),
+    if (!["admin", "super_admin"].includes(staff?.role || "")) return json({ error: "Security oversight access required." }, 403);
+    const { data: activity, error: activityError } = await admin.from("staff_activity_logs")
+      .select("id,category,action,actor_email,location_country,location_city,entity_type,entity_id,details,created_at")
+      .order("created_at", { ascending: false }).limit(1000);
+    if (activityError) return json({ error: "Audit history could not be loaded." }, 500);
+    // Super Admin is a dedicated, read-only audit role; website analytics and
+    // operational portal data remain available only to ordinary administrators.
+    if (staff?.role === "super_admin") return json({ activity: activity || [], visits: [], totalVisits: 0, access: "audit_only" });
+    const [visits, total] = await Promise.all([
       admin.from("site_visit_daily").select("visit_date,country,city,page_path,visits").order("visit_date", { ascending: false }).range(0,9999),
       admin.from("site_visit_daily").select("visits")
     ]);
-    if (activity.error || visits.error || total.error) return json({ error: "Analytics could not be loaded." }, 500);
-    return json({ activity: activity.data || [], visits: visits.data || [], totalVisits: (total.data || []).reduce((sum, row) => sum + Number(row.visits || 0), 0) });
+    if (visits.error || total.error) return json({ error: "Analytics could not be loaded." }, 500);
+    return json({ activity: activity || [], visits: visits.data || [], totalVisits: (total.data || []).reduce((sum, row) => sum + Number(row.visits || 0), 0), access: "admin" });
   }
   return json({ error: "Method not allowed." }, 405);
 });
