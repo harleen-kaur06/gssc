@@ -1,56 +1,18 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const allowedOrigin = "https://harleen-kaur06.github.io";
-const corsHeaders = {
-  "Access-Control-Allow-Origin": allowedOrigin,
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-};
-function reply(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" } });
-}
-async function verifyTurnstile(token: string, secret: string) {
-  const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ secret, response: token }),
-  });
-  if (!response.ok) return false;
-  const result = await response.json();
-  return result.success === true && (!result.hostname || result.hostname === "harleen-kaur06.github.io");
-}
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.headers.get("origin") !== allowedOrigin) return reply({ error: "Origin not allowed." }, 403);
-  if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
-  try {
-    const body = await req.json();
-    const token = typeof body.turnstileToken === "string" ? body.turnstileToken.trim() : "";
-    const secret = Deno.env.get("TURNSTILE_SECRET_KEY") ?? "";
-    if (!token || !secret || !(await verifyTurnstile(token, secret))) return reply({ error: "Security verification failed. Please refresh and try again." }, 403);
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
-    const secretKey = keys.default;
-    if (!supabaseUrl || !secretKey) throw new Error("Registration service is not configured.");
-    const admin = createClient(supabaseUrl, secretKey, { auth: { persistSession: false } });
-    const { data, error } = await admin.rpc("register_event_participant", {
-      p_event_id: body.eventId || null,
-      p_participant_name: String(body.name ?? "").trim().slice(0, 120),
-      p_guardian_name: String(body.guardianName ?? "").trim().slice(0, 120),
-      p_email: String(body.email ?? "").trim().slice(0, 254),
-      p_phone: String(body.phone ?? "").trim().slice(0, 30),
-      p_city: String(body.city ?? "").trim().slice(0, 100),
-      p_whatsapp_opt_in: body.whatsapp === true,
-      p_event_updates_opt_in: body.updates === true,
-      p_registered_by_guardian: body.guardian === true,
-    });
-    if (error) {
-      console.error("Participant registration RPC failed:", error.message);
-      return reply({ error: error.message || "Registration could not be completed." }, 400);
-    }
-    return reply({ ok: true, rollNumber: data }, 201);
-  } catch (error) {
-    console.error("Participant registration error:", error);
-    return reply({ error: error instanceof Error ? error.message : "Registration failed. Please try again." }, 500);
-  }
-});
+const origin="https://harleen-kaur06.github.io";
+const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
+const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
+const hash=async(s:string)=>{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")};
+async function turnstile(token:string,secret:string){const r=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({secret,response:token})});if(!r.ok)return false;const j=await r.json();return j.success===true&&(!j.hostname||j.hostname==="harleen-kaur06.github.io")}
+async function mail(email:string,code:string){const id=Deno.env.get("GMAIL_CLIENT_ID")||Deno.env.get("GOOGLE_CLIENT_ID"),secret=Deno.env.get("GMAIL_CLIENT_SECRET")||Deno.env.get("GOOGLE_CLIENT_SECRET"),refresh=Deno.env.get("GMAIL_REFRESH_TOKEN"),sender=Deno.env.get("GMAIL_SENDER_EMAIL");if(!id||!secret||!refresh||!sender)throw new Error("Email verification is not configured. Please contact GGSSC.");const t=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:id,client_secret:secret,refresh_token:refresh,grant_type:"refresh_token"})});const td=await t.json();if(!t.ok||!td.access_token)throw new Error("Email verification could not authorize.");const msg=[`To: ${email}`,`From: GGSSC Canada <${sender}>`,"Subject: Your GGSSC participant verification code","MIME-Version: 1.0",'Content-Type: text/plain; charset="UTF-8"',"","","Your GGSSC verification code is:",code,"","This code expires in 10 minutes and can be used once. If you did not request it, ignore this email.","","GGSSC Canada"].join("\r\n");const bytes=new TextEncoder().encode(msg);let bin="";for(const b of bytes)bin+=String.fromCharCode(b);const raw=btoa(bin).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");const sent=await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",{method:"POST",headers:{Authorization:`Bearer ${td.access_token}`,"Content-Type":"application/json"},body:JSON.stringify({raw})});if(!sent.ok)throw new Error("The verification email could not be sent. Please try again later.");}
+Deno.serve(async req=>{if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.headers.get("origin")!==origin)return reply({error:"Origin not allowed."},403);if(req.method!=="POST")return reply({error:"Method not allowed."},405);try{
+ const url=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SECRET_KEYS");if(!url||!key)throw new Error("Registration service is not configured.");const db=createClient(url,key,{auth:{persistSession:false}});
+ const multipart=(req.headers.get("content-type")||"").includes("multipart/form-data");const form=multipart?await req.formData():null;const body:any=form?Object.fromEntries([...form.entries()].filter(([k,v])=>typeof v==="string")):await req.json();const action=String(body.action||"register"),email=String(body.email||"").trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return reply({error:"Please enter a valid email address."},400);
+ if(action==="send_code"){const{data:recent}=await db.from("participant_email_verifications").select("created_at").eq("email",email).order("created_at",{ascending:false}).limit(1).maybeSingle();if(recent&&Date.now()-new Date(recent.created_at).getTime()<60000)return reply({ok:true,message:"If this email can be verified, a code has been sent."});const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,"0");const{error}=await db.from("participant_email_verifications").insert({email,code_hash:await hash(code),expires_at:new Date(Date.now()+600000).toISOString()});if(error)throw new Error("A verification code could not be created.");try{await mail(email,code)}catch(e){await db.from("participant_email_verifications").delete().eq("email",email).eq("code_hash",await hash(code));throw e}return reply({ok:true,message:"If this email can be verified, a code has been sent."})}
+ if(action==="verify_code"){const code=String(body.code||"");if(!/^\d{6}$/.test(code))return reply({error:"Enter the six-digit code from your email."},400);const{data:v}=await db.from("participant_email_verifications").select("*").eq("email",email).is("verified_at",null).is("used_at",null).gt("expires_at",new Date().toISOString()).lt("attempts",5).order("created_at",{ascending:false}).limit(1).maybeSingle();if(!v)return reply({error:"That code is invalid or expired. Please request a new code."},400);const ok=v.code_hash===await hash(code);await db.from("participant_email_verifications").update({attempts:v.attempts+1,...(ok?{verified_at:new Date().toISOString()}:{})}).eq("id",v.id);if(!ok)return reply({error:"That code is incorrect. Please check it and try again."},400);const{data:participant}=await db.from("event_participants").select("participant_name,guardian_name,phone,city,date_of_birth,gender,referral_source,referral_details,registered_by_guardian,whatsapp_opt_in,event_updates_opt_in").eq("email",email).order("created_at",{ascending:false}).limit(1).maybeSingle();return reply({ok:true,verificationId:v.id,participant:participant||null})}
+ if(action!=="register")return reply({error:"Unsupported registration action."},400);const token=String(body.turnstileToken||"");const ts=Deno.env.get("TURNSTILE_SECRET_KEY")||"";if(!token||!ts||!await turnstile(token,ts))return reply({error:"Security verification failed. Please refresh and try again."},403);
+ let verification:any=null;if(body.previous==="true"){const{data:v}=await db.from("participant_email_verifications").select("id,email,verified_at,used_at,expires_at").eq("id",String(body.verificationId||"")).maybeSingle();if(!v||v.email!==email||!v.verified_at||v.used_at||new Date(v.expires_at).getTime()<=Date.now())return reply({error:"Email verification has expired. Please verify your email again."},403);verification=v}
+ let photoPath="";const file=form?.get("photo");if(file&&file instanceof File&&file.size){if(file.size>5242880||!["image/jpeg","image/png","image/webp"].includes(file.type))return reply({error:"Reference photo must be JPG, PNG or WebP and no larger than 5 MB."},400);const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";photoPath=crypto.randomUUID()+"."+ext;const{error}=await db.storage.from("participant-photos").upload(photoPath,file,{contentType:file.type,upsert:false});if(error)return reply({error:"The private reference photo could not be stored."},500)}
+ const{data,error}=await db.rpc("register_event_participant_v2",{p_event_id:body.eventId||null,p_participant_name:String(body.name||"").trim().slice(0,120),p_guardian_name:String(body.guardianName||"").trim().slice(0,120),p_email:email,p_phone:String(body.phone||"").trim().slice(0,30),p_city:String(body.city||"").trim().slice(0,100),p_whatsapp_opt_in:body.whatsapp==="true",p_event_updates_opt_in:body.updates==="true",p_registered_by_guardian:body.guardian==="true",p_date_of_birth:body.dob||null,p_gender:String(body.gender||"prefer_not_to_say"),p_referral_source:String(body.referral||""),p_referral_details:String(body.referralDetails||"").slice(0,160),p_previous_participant:body.previous==="true",p_reference_photo_path:photoPath});
+ if(error){if(photoPath)await db.storage.from("participant-photos").remove([photoPath]);console.error("Participant registration RPC failed:",error.message);return reply({error:error.message||"Registration could not be completed."},400)}if(verification)await db.from("participant_email_verifications").update({used_at:new Date().toISOString()}).eq("id",verification.id);return reply({ok:true,rollNumber:data},201)
+ }catch(e){console.error("Participant registration error:",e);return reply({error:e instanceof Error?e.message:"Registration failed. Please try again."},500)}});
