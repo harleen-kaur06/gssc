@@ -18,9 +18,10 @@ async function resolveIpLocation(admin: ReturnType<typeof createClient>, ip: str
   const response=await fetch(`https://ipinfo.io/${encodeURIComponent(ip)}/json?token=${encodeURIComponent(token)}`,{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(4500)});
   if (!response.ok) return {country,city};
   const result=await response.json();
-  const resolvedCountry=typeof result.country==="string"?result.country.slice(0,80):"Unknown";
+  const resolvedCountryCode=typeof result.country==="string"?result.country.slice(0,2).toUpperCase():"";
+  const resolvedCountry=resolvedCountryCode?(new Intl.DisplayNames(["en"],{type:"region"}).of(resolvedCountryCode)||resolvedCountryCode):"Unknown";
   const resolvedCity=typeof result.city==="string"?result.city.slice(0,100):"Unknown";
-  await admin.from("ip_geolocation_cache").upsert({ip_address:ip,country:resolvedCountry,city:resolvedCity,region:typeof result.region==="string"?result.region.slice(0,100):null,country_code:resolvedCountry,looked_up_at:new Date().toISOString()},{onConflict:"ip_address"});
+  await admin.from("ip_geolocation_cache").upsert({ip_address:ip,country:resolvedCountry,city:resolvedCity,region:typeof result.region==="string"?result.region.slice(0,100):null,country_code:resolvedCountryCode||null,looked_up_at:new Date().toISOString()},{onConflict:"ip_address"});
   return {country:country==="Unknown"?resolvedCountry:country,city:city==="Unknown"?resolvedCity:city};
  } catch (error) {
   console.error("IP geolocation lookup failed:",error instanceof Error?error.message:"Unknown lookup error");
