@@ -56,7 +56,17 @@ Deno.serve(async (req) => {
       if (error) return json({ error: "Visit count unavailable." }, 500);
       return json({ totalVisits: (data || []).reduce((sum, row) => sum + Number(row.visits || 0), 0) });
     }
-    const { data: staff } = await admin.from("staff_roles").select("role").eq("user_id", userData.user.id).maybeSingle();
+    // Verify the signed-in user's own role with their JWT so this check follows
+    // the same RLS-protected path as the Staff Portal role lookup.
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+    if (!anonKey) return json({ error: "Analytics authorization is not configured." }, 500);
+    const userClient = createClient(url, anonKey, {
+      global: { headers: { Authorization: `Bearer ${jwt}` } },
+      auth: { persistSession: false },
+    });
+    const { data: staff, error: staffError } = await userClient.from("staff_roles")
+      .select("role").eq("user_id", userData.user.id).maybeSingle();
+    if (staffError) return json({ error: "Administrator role could not be verified." }, 403);
     if (staff?.role !== "admin") return json({ error: "Administrator access required." }, 403);
     const [activity, visits, total] = await Promise.all([
       admin.from("staff_activity_logs").select("id,category,action,actor_email,location_country,location_city,entity_type,entity_id,details,created_at").order("created_at", { ascending: false }).limit(1000),
