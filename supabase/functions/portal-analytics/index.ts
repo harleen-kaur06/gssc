@@ -23,7 +23,7 @@ Deno.serve(async req => {
    return json({ok:true});
   }
   if(body?.type==="activity"){
-   const jwt=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,""); if(!jwt)return json({error:"Unauthorized."},401);
+   const jwt=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,""); if(!jwt)return json({error:"Unauthorized."},401);
    const {data:u,error:e}=await admin.auth.getUser(jwt); if(e||!u.user)return json({error:"Unauthorized."},401);
    const {data:staff}=await admin.from("staff_roles").select("role").eq("user_id",u.user.id).maybeSingle(); if(!staff?.role)return json({error:"Staff access required."},403);
    const allowed:Record<string,string[]>={login:["login_success","logout"],content:["content_created","content_updated","content_deleted"],participants:["participant_status_changed"],submissions:["submission_approved","submission_private","submission_rejected"],settings:["submission_settings_updated","audit_record_updated","audit_record_deleted"]};
@@ -37,7 +37,7 @@ Deno.serve(async req => {
  if(req.method==="GET"){
   const auth=req.headers.get("Authorization")||"";
   if(!auth){const {count,error}=await admin.from("site_visitors").select("visitor_id",{count:"exact",head:true});if(error)return json({error:"Unique visitor count unavailable."},500);return json({uniqueVisitors:count||0});}
-  const jwt=auth.replace(/^Bearer\\s+/i,""),{data:u,error:e}=await admin.auth.getUser(jwt);if(e||!u.user)return json({error:"Unauthorized."},401);
+  const jwt=auth.replace(/^Bearer\s+/i,""),{data:u,error:e}=await admin.auth.getUser(jwt);if(e||!u.user)return json({error:"Unauthorized."},401);
   const anon=Deno.env.get("SUPABASE_ANON_KEY")||Deno.env.get("SUPABASE_PUBLISHABLE_KEY");if(!anon)return json({error:"Analytics authorization is not configured."},500);
   const user=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${jwt}`}},auth:{persistSession:false}});
   const {data:staff,error:se}=await user.from("staff_roles").select("role").eq("user_id",u.user.id).maybeSingle();if(se||!["admin","super_admin"].includes(staff?.role||""))return json({error:"Security oversight access required."},403);
