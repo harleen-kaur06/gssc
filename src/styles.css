@@ -483,3 +483,65 @@ footer{padding:22px 0}
 
 /* Participant register data table */
 .participant-filters{display:grid;grid-template-columns:minmax(180px,1fr) minmax(150px,.7fr) minmax(220px,1.3fr);gap:12px;margin:18px 0}.participant-filters label{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--navy)}.participant-filters input,.participant-filters select{width:100%;min-width:0}.participant-table-summary{display:flex;justify-content:space-between;gap:12px;margin:12px 0;color:#62717a;font-size:12px}.participant-table-wrap{max-width:100%;overflow:auto}.participant-table{min-width:1500px}.participant-table th,.participant-table td{vertical-align:top;white-space:normal;max-width:260px}.participant-table td strong{display:block}.participant-photo-thumb{width:68px;height:56px;object-fit:cover;border-radius:5px;border:1px solid #d9dfdc}.participant-table td select{min-width:120px}.participant-table small.audit-subline{display:block;max-width:180px;white-space:normal}@media(max-width:700px){.participant-filters{grid-template-columns:1fr}.participant-table-summary{flex-direction:column}}
+
+
+/* Responsive and touch-friendly refinements for public forms and portal */
+.community-form,.registration-form,.privacy-document,.panel,.manage{min-width:0;box-sizing:border-box}
+.community-form *,.registration-form *,.panel *{box-sizing:border-box}
+.community-form .shabad-method{width:100%;min-width:0}
+.community-form .shabad-method-options{align-items:stretch}
+.community-form .shabad-method-option{display:grid!important;grid-template-columns:22px minmax(0,1fr);align-items:start;justify-content:start;gap:10px!important;min-height:104px;padding:16px;line-height:1.45}
+.community-form .shabad-method-option input[type=radio]{display:block;width:20px;height:20px;min-width:20px;min-height:20px;margin:1px 0 0;align-self:start;justify-self:start;cursor:pointer}
+.community-form .shabad-method-option>span{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.community-form .shabad-method-option strong,.community-form .shabad-method-option small{display:block;width:100%;overflow-wrap:anywhere}
+.community-form .shabad-method-option small{font-size:12px}
+.community-form input[type=checkbox],.community-form input[type=radio],.registration-form input[type=checkbox],.registration-form input[type=radio]{accent-color:#187b73}
+.community-form .consent-check,.registration-form .registration-check{display:flex;align-items:flex-start;gap:11px;line-height:1.55}
+.community-form .consent-check input[type=checkbox],.registration-form .registration-check input[type=checkbox],.registration-form .registration-check input[type=radio]{width:20px;height:20px;min-width:20px;min-height:20px;flex:0 0 20px;margin:2px 0 0}
+.community-form input:not([type=checkbox]):not([type=radio]):not([type=file]),.community-form select,.community-form textarea,.registration-form input,.registration-form select,.registration-form textarea{max-width:100%;min-width:0}
+.community-form button,.registration-form button,.panel button,.dashboard button{min-height:42px;touch-action:manipulation}
+.community-form .shabad-method-option{min-height:112px}
+.community-form .shabad-method-option:focus-within{outline:3px solid #187b7355;outline-offset:2px}
+:where(a,button,input,select,textarea,[role=button]):focus-visible{outline:3px solid #187b73;outline-offset:3px}
+img,video,iframe{max-width:100%}
+.visit-table-wrap{max-width:100%;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.visit-table{min-width:680px}
+.participant-table{min-width:1100px}
+@media(max-width:760px){
+ .community-form{width:100%;padding:16px;gap:14px}
+ .community-form .shabad-method-options{grid-template-columns:1fr}
+ .community-form .shabad-method-option{grid-template-columns:22px minmax(0,1fr);min-height:0;padding:14px}
+ .community-submit-layout{width:100%;gap:18px}
+ .registration-wrap,.privacy-wrap{width:min(100% - 28px,900px)}
+ .registration-form{padding:18px}
+ .content-heading{align-items:flex-start;flex-wrap:wrap}
+ .content-actions,.visit-pagination>div{display:flex;flex-wrap:wrap;gap:8px}
+ .visit-pagination{align-items:flex-start;flex-direction:column;gap:10px}
+ .participant-filters{grid-template-columns:1fr}
+ .dashboard,.dash-main,.panel{min-width:0;max-width:100%}
+ .dash-main{overflow-x:hidden}
+}
+@media(max-width:520px){
+ .community-form{padding:14px;border-radius:12px}
+ .community-form .shabad-method{padding:12px}
+ .community-form .shabad-method legend{max-width:100%;white-space:normal;line-height:1.45}
+ .community-form .shabad-method-option{grid-template-columns:22px minmax(0,1fr);gap:9px!important;padding:13px}
+ .community-form .shabad-method-option strong{font-size:13px}
+ .community-form .shabad-method-option small{font-size:12px;line-height:1.45}
+ .registration-form{padding:15px}
+ .registration-intro h1{font-size:clamp(32px,9vw,44px)}
+ .registration-two{grid-template-columns:1fr}
+ .registration-form .registration-check{gap:9px}
+ .community-form button,.registration-form button{width:100%;justify-content:center}
+ .turnstile-widget{max-width:100%;overflow:hidden}
+ .visit-pagination>div{align-items:center}
+ .visit-pagination>div .btn{min-width:0;padding:9px 11px}
+}
+@media(hover:none){
+ .community-form .shabad-method-option:hover{border-color:#d8e1dd;background:#fff}
+ .community-form .shabad-method-option.selected{border-color:#187b73;background:#eff8f5}
+ .social-card:hover{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
