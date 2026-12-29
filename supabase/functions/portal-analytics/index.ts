@@ -6,6 +6,27 @@ const getLocation = (req: Request) => ({
  city: (req.headers.get("cf-ipcity") || req.headers.get("x-vercel-ip-city") || req.headers.get("x-geo-city") || req.headers.get("x-city") || "Unknown").slice(0,100),
  ip: (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "").slice(0,64)
 });
+const isPublicIp = (ip: string) => !!ip && ip!=="Unknown" && ip!=="127.0.0.1" && ip!=="::1" && !/^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.|169\\.254\\.)/.test(ip);
+async function resolveIpLocation(admin: ReturnType<typeof createClient>, ip: string, country: string, city: string) {
+ if (!isPublicIp(ip) || (country!=="Unknown" && city!=="Unknown")) return {country,city};
+ const token=Deno.env.get("IPINFO_TOKEN");
+ if (!token) return {country,city};
+ try {
+  const {data:cached}=await admin.from("ip_geolocation_cache").select("country,city,looked_up_at").eq("ip_address",ip).maybeSingle();
+  const fresh=cached?.looked_up_at && Date.now()-new Date(cached.looked_up_at).getTime()<30*24*60*60*1000;
+  if (fresh) return {country:country==="Unknown"?(cached.country||"Unknown"):country,city:city==="Unknown"?(cached.city||"Unknown"):city};
+  const response=await fetch(`https://ipinfo.io/${encodeURIComponent(ip)}/json?token=${encodeURIComponent(token)}`,{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(4500)});
+  if (!response.ok) return {country,city};
+  const result=await response.json();
+  const resolvedCountry=typeof result.country==="string"?result.country.slice(0,80):"Unknown";
+  const resolvedCity=typeof result.city==="string"?result.city.slice(0,100):"Unknown";
+  await admin.from("ip_geolocation_cache").upsert({ip_address:ip,country:resolvedCountry,city:resolvedCity,region:typeof result.region==="string"?result.region.slice(0,100):null,country_code:resolvedCountry,looked_up_at:new Date().toISOString()},{onConflict:"ip_address"});
+  return {country:country==="Unknown"?resolvedCountry:country,city:city==="Unknown"?resolvedCity:city};
+ } catch (error) {
+  console.error("IP geolocation lookup failed:",error instanceof Error?error.message:"Unknown lookup error");
+  return {country,city};
+ }
+}
 Deno.serve(async req => {
  if(req.method==="OPTIONS") return new Response("ok",{headers:cors});
  const url=Deno.env.get("SUPABASE_URL")!, key=Deno.env.get("SECRET_KEYS");
@@ -17,8 +38,8 @@ Deno.serve(async req => {
   if(body?.type==="visit"){
    const id=typeof body.visitorId==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.visitorId)?body.visitorId:null;
    if(!id)return json({error:"A valid visitor identifier is required."},400);
-   const loc=getLocation(req),page=typeof body.page==="string"&&/^\/[a-zA-Z0-9/_-]{0,180}$/.test(body.page)?body.page:"/";
-   const {error}=await admin.rpc("record_site_visit",{p_visitor_id:id,p_country:loc.country,p_city:loc.city,p_page_path:page,p_ip_address:loc.ip});
+   const rawLocation=getLocation(req),loc=await resolveIpLocation(admin,rawLocation.ip,rawLocation.country,rawLocation.city),page=typeof body.page==="string"&&/^\/[a-zA-Z0-9/_-]{0,180}$/.test(body.page)?body.page:"/";
+   const {error}=await admin.rpc("record_site_visit",{p_visitor_id:id,p_country:loc.country,p_city:loc.city,p_page_path:page,p_ip_address:rawLocation.ip});
    if(error)return json({error:"Visit could not be recorded."},500);
    return json({ok:true});
   }
