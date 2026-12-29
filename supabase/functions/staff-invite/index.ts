@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
     .from("staff_roles").select("role").eq("user_id", authData.user.id).maybeSingle();
   if (roleError || actorRole?.role !== "admin") return json({ error: "Only administrators can manage staff accounts." }, 403);
 
-  const redirectTo = "https://harleen-kaur06.github.io/gssc/staff";
+  const redirectTo = "https://harleen-kaur06.github.io/gssc/staff?invite=1";
   if (req.method === "GET") {
     const { data, error } = await service.auth.admin.listUsers({ page: 1, perPage: 1000 });
     if (error) return json({ error: "Staff accounts could not be loaded." }, 500);
