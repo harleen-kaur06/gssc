@@ -23,7 +23,10 @@ begin
     raise exception 'Only a Super Admin may modify or delete security audit records.'
       using errcode = '42501';
   end if;
-  return case when TG_OP = 'DELETE' then OLD else NEW end;
+  if TG_OP = 'DELETE' then
+    return OLD;
+  end if;
+  return NEW;
 end;
 $$;
 
