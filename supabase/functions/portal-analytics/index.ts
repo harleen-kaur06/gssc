@@ -9,18 +9,19 @@ const getLocation = (req: Request) => ({
 const isPublicIp = (ip: string) => !!ip && ip!=="Unknown" && ip!=="127.0.0.1" && ip!=="::1" && !/^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.|169\\.254\\.)/.test(ip);
 async function resolveIpLocation(admin: ReturnType<typeof createClient>, ip: string, country: string, city: string) {
  if (!isPublicIp(ip) || (country!=="Unknown" && city!=="Unknown")) return {country,city};
- const token=Deno.env.get("IPINFO_TOKEN");
+ const token=Deno.env.get("IPGEOLOCATION_API_KEY");
  if (!token) return {country,city};
  try {
   const {data:cached}=await admin.from("ip_geolocation_cache").select("country,city,looked_up_at").eq("ip_address",ip).maybeSingle();
   const fresh=cached?.looked_up_at && Date.now()-new Date(cached.looked_up_at).getTime()<30*24*60*60*1000;
   if (fresh) return {country:country==="Unknown"?(cached.country||"Unknown"):country,city:city==="Unknown"?(cached.city||"Unknown"):city};
-  const response=await fetch(`https://ipinfo.io/${encodeURIComponent(ip)}/json?token=${encodeURIComponent(token)}`,{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(4500)});
+  const response=await fetch(`https://api.ipgeolocation.io/v3/ipgeo?apiKey=${encodeURIComponent(token)}&ip=${encodeURIComponent(ip)}&fields=location.city,location.country_name,location.country_code2`,{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(4500)});
   if (!response.ok) return {country,city};
   const result=await response.json();
-  const resolvedCountryCode=typeof result.country==="string"?result.country.slice(0,2).toUpperCase():"";
-  const resolvedCountry=resolvedCountryCode?(new Intl.DisplayNames(["en"],{type:"region"}).of(resolvedCountryCode)||resolvedCountryCode):"Unknown";
-  const resolvedCity=typeof result.city==="string"?result.city.slice(0,100):"Unknown";
+  const location=result?.location||{};
+  const resolvedCountryCode=typeof location.country_code2==="string"?location.country_code2.slice(0,2).toUpperCase():"";
+  const resolvedCountry=typeof location.country_name==="string"?location.country_name.slice(0,80):"Unknown";
+  const resolvedCity=typeof location.city==="string"?location.city.slice(0,100):"Unknown";
   await admin.from("ip_geolocation_cache").upsert({ip_address:ip,country:resolvedCountry,city:resolvedCity,region:typeof result.region==="string"?result.region.slice(0,100):null,country_code:resolvedCountryCode||null,looked_up_at:new Date().toISOString()},{onConflict:"ip_address"});
   return {country:country==="Unknown"?resolvedCountry:country,city:city==="Unknown"?resolvedCity:city};
  } catch (error) {
