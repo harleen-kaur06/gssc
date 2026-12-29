@@ -112,8 +112,14 @@ Deno.serve(async (req) => {
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const keyMap = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
-    const secretKey = keyMap.default;
+    const configuredKey = Deno.env.get("SECRET_KEYS") ?? Deno.env.get("SUPABASE_SECRET_KEYS") ?? "";
+    let secretKey = configuredKey;
+    try {
+      const parsed = JSON.parse(configuredKey);
+      secretKey = parsed.default ?? parsed.service_role ?? parsed.secret ?? "";
+    } catch {
+      // A single Supabase secret key may be supplied directly.
+    }
     if (!supabaseUrl || !secretKey || !folderId) throw new Error("Backend configuration is incomplete.");
     const admin = createClient(supabaseUrl, secretKey, { auth: { persistSession: false } });
 
