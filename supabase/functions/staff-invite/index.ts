@@ -10,12 +10,12 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 async function sendInvitation(email: string, link: string) {
-  const clientId = Deno.env.get("GMAIL_CLIENT_ID");
-  const clientSecret = Deno.env.get("GMAIL_CLIENT_SECRET");
+  const clientId = Deno.env.get("GMAIL_CLIENT_ID") || Deno.env.get("GOOGLE_CLIENT_ID");
+  const clientSecret = Deno.env.get("GMAIL_CLIENT_SECRET") || Deno.env.get("GOOGLE_CLIENT_SECRET");
   const refreshToken = Deno.env.get("GMAIL_REFRESH_TOKEN");
   const sender = Deno.env.get("GMAIL_SENDER_EMAIL");
   if (!clientId || !clientSecret || !refreshToken || !sender) {
-    throw new Error("Gmail invitation is not configured. Add GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN and GMAIL_SENDER_EMAIL to Supabase Edge Function secrets.");
+    throw new Error("Gmail invitation is not configured. Add GOOGLE_CLIENT_ID (or GMAIL_CLIENT_ID), GOOGLE_CLIENT_SECRET (or GMAIL_CLIENT_SECRET), GMAIL_REFRESH_TOKEN and GMAIL_SENDER_EMAIL to Supabase Edge Function secrets.");
   }
   const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
