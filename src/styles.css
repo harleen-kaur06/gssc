@@ -448,3 +448,5 @@ footer{padding:22px 0}
 .visit-pagination .btn{padding:9px 13px}
 .visit-pagination .btn:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:600px){.visit-pagination{align-items:flex-start}.visit-pagination>div{width:100%;justify-content:space-between}}
+
+.audit-table{min-width:900px}.audit-table td{vertical-align:top}.audit-subline{display:block;margin-top:4px;color:#87949b;font-size:11px}.audit-action{text-transform:capitalize;color:#183448;font-weight:700}
