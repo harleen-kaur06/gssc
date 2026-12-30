@@ -29,6 +29,11 @@ async function resolveIpLocation(admin: ReturnType<typeof createClient>, ip: str
   return {country,city};
  }
 }
+const getClientInfo = (ua: string) => {
+ const browser = /Edg\//.test(ua) ? "Microsoft Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /CriOS\//.test(ua) ? "Chrome (iOS)" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) && !/Chrome\//.test(ua) ? "Safari" : /MSIE|Trident\//.test(ua) ? "Internet Explorer" : "Unknown";
+ const device = /iPad/.test(ua) ? "Tablet · iPad" : /Tablet|Android(?!.*Mobile)/i.test(ua) ? "Tablet" : /iPhone|iPod|Android.*Mobile|Mobile/i.test(ua) ? "Mobile" : /Windows|Macintosh|Linux|X11/i.test(ua) ? "Desktop" : "Unknown";
+ return {browser,device};
+};
 Deno.serve(async req => {
  if(req.method==="OPTIONS") return new Response("ok",{headers:cors});
  const url=Deno.env.get("SUPABASE_URL")!, key=Deno.env.get("SECRET_KEYS");
@@ -43,6 +48,9 @@ Deno.serve(async req => {
    const rawLocation=getLocation(req),loc=await resolveIpLocation(admin,rawLocation.ip,rawLocation.country,rawLocation.city),page=typeof body.page==="string"&&/^\/[a-zA-Z0-9/_-]{0,180}$/.test(body.page)?body.page:"/";
    const {error}=await admin.rpc("record_site_visit",{p_visitor_id:id,p_country:loc.country,p_city:loc.city,p_page_path:page,p_ip_address:rawLocation.ip});
    if(error)return json({error:"Visit could not be recorded."},500);
+   const client=getClientInfo(req.headers.get("user-agent")||"");
+   const {error:clientError}=await admin.from("site_visitors").update(client).eq("visitor_id",id);
+   if(clientError)console.error("Visitor browser/device update failed:",clientError.message);
    return json({ok:true});
   }
   if(body?.type==="activity"){
